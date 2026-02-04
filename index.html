@@ -798,7 +798,11 @@
             recalcRank(); // Calculate initial rank
             updateXPDisplay();
             updateHeaderCat(); // Update cat badge in header
-            switchView('dashboard');
+
+            // Використовуємо view з URL хеша або dashboard за замовчуванням
+            const initialView = getViewFromHash();
+            switchView(initialView);
+
             // Simulate cat decay on init
             processCatDecay();
 
@@ -883,8 +887,14 @@
             setTimeout(() => toast.remove(), 3000);
         }
 
-        async function switchView(viewName) {
+        async function switchView(viewName, updateHash = true) {
             APP_STATE.view = viewName;
+
+            // Оновлюємо URL хеш (без перезавантаження сторінки)
+            if (updateHash && window.location.hash !== `#${viewName}`) {
+                history.pushState(null, '', `#${viewName}`);
+            }
+
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.remove('text-emerald-600', 'text-slate-400');
                 if (btn.id === `nav-${viewName}`) {
@@ -898,7 +908,7 @@
             const contentEl = document.getElementById('app-content');
             contentEl.innerHTML = '';
 
-            if (viewName === 'dashboard') renderDashboard(contentEl, true);
+            if (viewName === 'dashboard') await renderDashboard(contentEl, true);
             if (viewName === 'quests') {
                 // Check if an event is already selected
                 if (APP_STATE.selectedEvent) {
@@ -908,10 +918,26 @@
                 }
             }
             if (viewName === 'simulator') renderSimulatorSelector(contentEl);
-            if (viewName === 'leaderboard') renderLeaderboard(contentEl);
+            if (viewName === 'leaderboard') await renderLeaderboard(contentEl);
             if (viewName === 'profile') await renderProfile(contentEl);
 
             lucide.createIcons();
+        }
+
+        // Обробка зміни хеша в URL (кнопки назад/вперед браузера)
+        window.addEventListener('hashchange', () => {
+            const hash = window.location.hash.slice(1); // Видаляємо #
+            const validViews = ['dashboard', 'quests', 'simulator', 'leaderboard', 'profile'];
+            if (validViews.includes(hash)) {
+                switchView(hash, false); // false - не оновлювати хеш повторно
+            }
+        });
+
+        // Отримати початковий view з хеша
+        function getViewFromHash() {
+            const hash = window.location.hash.slice(1);
+            const validViews = ['dashboard', 'quests', 'simulator', 'leaderboard', 'profile'];
+            return validViews.includes(hash) ? hash : 'dashboard';
         }
 
         // --- AGREEMENT LOGIC ---
@@ -1638,7 +1664,7 @@
             }
         }
 
-        function renderDashboard(container, animate = false) {
+        async function renderDashboard(container, animate = false) {
             // Якщо не авторизований - показуємо привітальний екран
             if (!currentUser) {
                 container.innerHTML = `
@@ -1689,16 +1715,31 @@
                 return;
             }
 
-            const myUser = DATA.leaderboard.find(u => u.id === 3);
-            let nextPrize = DATA.prizes.slice().reverse().find(p => myUser.rank <= p.rankRange[1] && myUser.rank > p.rankRange[0]);
+            // Завантаження реального рангу
+            let myRank = null;
+            if (SupabaseClient.isReady() && currentUser) {
+                try {
+                    myRank = await API.getUserRank();
+                } catch (e) {
+                    console.log('Не вдалося отримати ранг:', e);
+                }
+            }
+            // Fallback на локальні дані
+            if (!myRank) {
+                recalcRank();
+                const myUser = DATA.leaderboard.find(u => u.id === 3);
+                myRank = myUser?.rank || 35;
+            }
+
+            let nextPrize = DATA.prizes.slice().reverse().find(p => myRank <= p.rankRange[1] && myRank > p.rankRange[0]);
             // If already top 1
-            if(myUser.rank === 1) nextPrize = { title: 'Ви Король!', rankRange: [1, 1] };
+            if(myRank === 1) nextPrize = { title: 'Ви Король!', rankRange: [1, 1] };
             else if(!nextPrize) nextPrize = DATA.prizes[DATA.prizes.length - 1]; // Lowest tier
 
             // --- TREE CALCULATIONS ---
             const treeStage = getTreeStage(APP_STATE.xp);
             const treeProgress = getTreeProgress(APP_STATE.xp);
-            const isTop3 = myUser.rank <= 3;
+            const isTop3 = myRank <= 3;
             const weather = getWeather(APP_STATE.lastActiveDate, isTop3, APP_STATE.isReturning);
             const streak = getStreakMultiplier(APP_STATE.streakDays);
 
@@ -1780,7 +1821,7 @@
                         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-center">
                             <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">Ранг</div>
                             <div class="text-xl font-black text-emerald-600 flex items-center justify-center gap-1">
-                                #${myUser.rank} <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+                                #${myRank} <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
                             </div>
                         </div>
                         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm text-center">
@@ -1851,7 +1892,7 @@
             container.innerHTML = html;
         }
 
-        function buyItem(id, price) {
+        async function buyItem(id, price) {
             // Check if already bought
             if(APP_STATE.purchasedItems.includes(id)) return;
 
@@ -1859,14 +1900,14 @@
                 APP_STATE.purchasedItems.push(id);
                 showToast("Товар замовлено! Менеджер зв'яжеться.");
                 // Re-render to show highlight
-                renderDashboard(document.getElementById('app-content'), false);
+                await renderDashboard(document.getElementById('app-content'), false);
                 lucide.createIcons();
             } else {
                 showToast("Недостатньо XP!", true);
             }
         }
 
-        function toggleDailyTask(taskId) {
+        async function toggleDailyTask(taskId) {
             const task = APP_STATE.dailyTasks.find(t => t.id === taskId);
             if (task && !task.completed) {
                 task.completed = true;
@@ -1876,7 +1917,7 @@
 
                 addXP(task.xp);
                 saveState(); // Persist daily task completion
-                renderDashboard(document.getElementById('app-content'), false);
+                await renderDashboard(document.getElementById('app-content'), false);
                 lucide.createIcons();
             }
         }
@@ -2209,7 +2250,12 @@
                             const styles = getDifficultyStyles(c.difficulty);
                             return `
                             <div onclick="startSimulation('${c.id}')" class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer group relative overflow-hidden">
-                                <div class="flex justify-between items-start mb-4">
+                                <!-- Позначка вартості -->
+                                <div class="absolute top-3 right-3 bg-red-50 text-red-600 text-[10px] font-black px-2 py-1 rounded-lg flex items-center gap-1">
+                                    <i data-lucide="zap" class="w-3 h-3"></i> -50 XP
+                                </div>
+
+                                <div class="flex justify-between items-start mb-4 pr-16">
                                     <div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-400 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors">
                                         <i data-lucide="${c.icon}" class="w-6 h-6"></i>
                                     </div>
@@ -2500,68 +2546,145 @@
         function setLeaderboardTab(tabName) {
             APP_STATE.leaderboardTab = tabName;
             renderLeaderboard(document.getElementById('app-content'));
-            lucide.createIcons();
         }
 
-        function setLeaderboardScope(scope) {
+        function setLeaderboardScope(scope, eventId = null) {
             APP_STATE.leaderboardScope = scope;
+            if (eventId) {
+                APP_STATE.leaderboardEventId = eventId;
+            }
             renderLeaderboard(document.getElementById('app-content'));
-            lucide.createIcons();
         }
 
-        function renderLeaderboard(container) {
-            // Re-calc rank just in case
-            recalcRank();
-            const myUser = DATA.leaderboard.find(u => u.id === 3);
-            const myRank = myUser.rank;
+        async function renderLeaderboard(container) {
             const scope = APP_STATE.leaderboardScope;
 
-            let headerTitle = "Практикум-Інтенсив 2.0";
-            let headerDesc = "Завершення 01.04.2026 (через 2 міс)";
-            let isFinished = false;
+            // Показати loader під час завантаження
+            container.innerHTML = `
+                <div class="animate-fade-in max-w-2xl mx-auto text-center py-20">
+                    <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-emerald-500 border-t-transparent mb-4"></div>
+                    <p class="text-slate-500">Завантаження рейтингу...</p>
+                </div>
+            `;
 
-            if (scope === 'GLOBAL') {
-                headerTitle = "Загальний Рейтинг";
-                headerDesc = "Топ партнерів за весь час";
-            } else if (scope === 'HISTORY') {
-                headerTitle = "Зимовий Спринт 2025";
-                headerDesc = "Завершено 31.12.2025";
-                isFinished = true;
+            // Завантажити реальні дані з бекенду
+            let leaderboardData = [];
+            let myRank = null;
+            let myUserId = currentUser?.id || null;
+            let userEvents = [];
+            let selectedEvent = null;
+
+            if (SupabaseClient.isReady()) {
+                try {
+                    // Завантажуємо події користувача для табів
+                    if (currentUser) {
+                        const ue = await API.getUserEvents();
+                        userEvents = ue.filter(e => e.event && e.event.is_active);
+                    }
+
+                    if (scope === 'GLOBAL') {
+                        leaderboardData = await API.getGlobalLeaderboard(50);
+                    } else if (scope === 'EVENT') {
+                        // Якщо є вибраний івент для рейтингу
+                        const eventId = APP_STATE.leaderboardEventId || (userEvents[0]?.event?.id);
+                        if (eventId) {
+                            APP_STATE.leaderboardEventId = eventId;
+                            leaderboardData = await API.getEventLeaderboard(eventId, 50);
+                            selectedEvent = userEvents.find(ue => ue.event?.id === eventId)?.event;
+                        } else {
+                            // Немає підписок - показуємо глобальний
+                            leaderboardData = await API.getGlobalLeaderboard(50);
+                        }
+                    } else {
+                        leaderboardData = await API.getGlobalLeaderboard(50);
+                    }
+
+                    // Знайти позицію поточного користувача
+                    if (myUserId && leaderboardData.length > 0) {
+                        const myEntry = leaderboardData.find(u => u.user_id === myUserId);
+                        myRank = myEntry ? myEntry.rank : null;
+                    }
+                } catch (e) {
+                    console.error('Помилка завантаження лідерборда:', e);
+                }
+            }
+
+            // Fallback на локальні дані якщо бекенд недоступний
+            if (leaderboardData.length === 0 && scope === 'GLOBAL') {
+                recalcRank();
+                leaderboardData = DATA.leaderboard.map(u => ({
+                    rank: u.rank,
+                    user_id: u.id,
+                    username: u.name,
+                    avatar_url: null,
+                    xp: u.xp,
+                    streak_days: 0
+                }));
+                const myUser = DATA.leaderboard.find(u => u.id === 3);
+                myRank = myUser?.rank || 35;
+            }
+
+            // Якщо немає myRank, ставимо дефолтне значення
+            if (!myRank) myRank = leaderboardData.length + 1;
+
+            // Визначаємо заголовок та опис
+            let headerTitle = "Загальний Рейтинг";
+            let headerDesc = "Топ партнерів за весь час";
+
+            if (scope === 'EVENT' && selectedEvent) {
+                headerTitle = selectedEvent.title;
+                if (selectedEvent.end_date) {
+                    const endDate = new Date(selectedEvent.end_date);
+                    const now = new Date();
+                    const daysLeft = Math.ceil((endDate - now) / (1000 * 60 * 60 * 24));
+                    if (daysLeft > 0) {
+                        headerDesc = `Завершення ${endDate.toLocaleDateString('uk-UA')} (через ${daysLeft} дн.)`;
+                    } else {
+                        headerDesc = `Завершено ${endDate.toLocaleDateString('uk-UA')}`;
+                    }
+                } else {
+                    headerDesc = "Активна подія";
+                }
+            }
+
+            // Генеруємо табки подій
+            let eventTabs = '';
+            if (currentUser && userEvents.length > 0) {
+                eventTabs = userEvents.map(ue => {
+                    const evt = ue.event;
+                    const isSelected = scope === 'EVENT' && APP_STATE.leaderboardEventId === evt.id;
+                    return `
+                        <button onclick="setLeaderboardScope('EVENT', '${evt.id}')"
+                            class="px-4 py-2 rounded-xl text-xs font-bold transition-all ${isSelected ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}">
+                            🔥 ${evt.title.length > 15 ? evt.title.substring(0, 15) + '...' : evt.title}
+                        </button>
+                    `;
+                }).join('');
             }
 
             let html = `
                 <div class="animate-fade-in max-w-2xl mx-auto">
                     <header class="text-center mb-8">
                         <h2 class="text-3xl font-extrabold text-slate-900 mb-4">Турнірна Таблиця</h2>
-                        
+
                         <!-- SCOPE TABS -->
                         <div class="flex justify-center gap-2 mb-6 flex-wrap">
                             <button onclick="setLeaderboardScope('GLOBAL')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all ${scope === 'GLOBAL' ? 'bg-slate-800 text-white shadow-lg' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}">
                                 🌍 Загальний
                             </button>
-                            <button onclick="setLeaderboardScope('EVENT')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all ${scope === 'EVENT' ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}">
-                                🔥 Практикум
-                            </button>
-                             <button onclick="setLeaderboardScope('HISTORY')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all ${scope === 'HISTORY' ? 'bg-blue-500 text-white shadow-lg shadow-blue-200' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}">
-                                🏁 Зимовий Спринт
-                            </button>
+                            ${eventTabs}
                         </div>
 
+                        ${scope === 'EVENT' || scope === 'GLOBAL' ? `
                         <div class="bg-white px-6 py-4 rounded-2xl inline-block mb-6 border border-slate-100 shadow-sm relative overflow-hidden">
-                            ${isFinished ? '<div class="absolute top-0 right-0 bg-slate-200 text-slate-500 text-[10px] font-bold px-2 py-0.5 rounded-bl-lg">ARCHIVED</div>' : ''}
                             <p class="text-xs font-bold uppercase tracking-wider mb-1 text-slate-400">Подія</p>
                             <p class="font-bold text-lg text-slate-800">${headerTitle}</p>
-                            <p class="text-xs mt-1 ${isFinished ? 'text-red-500 font-bold' : 'text-emerald-600'} flex items-center justify-center gap-1">
-                                <i data-lucide="${isFinished ? 'flag' : 'clock'}" class="inline w-3 h-3"></i> ${headerDesc}
+                            <p class="text-xs mt-1 text-emerald-600 flex items-center justify-center gap-1">
+                                <i data-lucide="clock" class="inline w-3 h-3"></i> ${headerDesc}
                             </p>
-                            
-                            ${isFinished ? `
-                                <button onclick="claimPrize()" class="mt-3 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-xs font-bold px-6 py-2 rounded-lg shadow-lg hover:scale-105 transition-transform animate-pulse">
-                                    🎁 Отримати нагороду
-                                </button>
-                            ` : ''}
                         </div>
-                        
+                        ` : ''}
+
                         <!-- VIEW TABS -->
                         <div class="flex justify-center">
                             <div class="inline-flex bg-slate-100 p-1 rounded-xl shadow-inner border border-slate-200">
@@ -2577,100 +2700,120 @@
             `;
 
             if (APP_STATE.leaderboardTab === 'RANKING') {
-                html += `
-                    <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-                        ${DATA.leaderboard.slice(0, 50).map((user, idx) => {
-                            const isMe = user.id === 3;
-                            let rankStyle = 'text-slate-500 bg-slate-100';
-                            let icon = '';
-                            
-                            // Mock Data Variation for different scopes
-                            let displayXP = user.xp;
-                            if (scope === 'GLOBAL') displayXP = Math.round(user.xp * 2.5 + 1500); 
-                            if (scope === 'HISTORY') displayXP = Math.round(user.xp * 0.8); 
+                // Повідомлення якщо рейтинг пустий
+                if (leaderboardData.length === 0) {
+                    html += `
+                        <div class="bg-white rounded-3xl shadow-sm border border-slate-100 p-8 text-center">
+                            <i data-lucide="users" class="w-12 h-12 text-slate-300 mx-auto mb-4"></i>
+                            <p class="text-slate-500">Поки що немає учасників у рейтингу</p>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                            ${leaderboardData.slice(0, 50).map((user, idx) => {
+                                const isMe = myUserId && user.user_id === myUserId;
+                                let rankStyle = 'text-slate-500 bg-slate-100';
+                                let icon = '';
 
-                            if(idx === 0) { rankStyle = 'gold-gradient text-white shadow-lg shadow-amber-200'; icon = '👑'; }
-                            else if(idx === 1) { rankStyle = 'silver-gradient text-white shadow-lg shadow-slate-300'; icon = '🥈'; }
-                            else if(idx === 2) { rankStyle = 'bronze-gradient text-white shadow-lg shadow-orange-200'; icon = '🥉'; }
+                                const displayXP = user.xp || 0;
+                                const displayName = user.username || 'Анонім';
+                                const avatarUrl = user.avatar_url;
 
-                            return `
-                                <div class="flex items-center gap-4 p-4 border-b border-slate-50 ${isMe ? 'bg-emerald-50/50' : ''}">
-                                    <div class="w-10 h-10 ${rankStyle} rounded-xl flex items-center justify-center font-black text-sm relative">
-                                        ${icon || idx + 1}
+                                if(idx === 0) { rankStyle = 'gold-gradient text-white shadow-lg shadow-amber-200'; icon = '👑'; }
+                                else if(idx === 1) { rankStyle = 'silver-gradient text-white shadow-lg shadow-slate-300'; icon = '🥈'; }
+                                else if(idx === 2) { rankStyle = 'bronze-gradient text-white shadow-lg shadow-orange-200'; icon = '🥉'; }
+
+                                return `
+                                    <div class="flex items-center gap-4 p-4 border-b border-slate-50 ${isMe ? 'bg-emerald-50/50' : ''}">
+                                        <div class="w-10 h-10 ${rankStyle} rounded-xl flex items-center justify-center font-black text-sm relative">
+                                            ${icon || (user.rank || idx + 1)}
+                                        </div>
+                                        ${avatarUrl
+                                            ? `<img src="${avatarUrl}" class="w-10 h-10 rounded-full object-cover border border-slate-200" onerror="this.outerHTML='<div class=\\'w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 border border-slate-200\\'><i data-lucide=\\'user\\' class=\\'w-5 h-5\\'></i></div>'">`
+                                            : `<div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 border border-slate-200">
+                                                <i data-lucide="user" class="w-5 h-5"></i>
+                                            </div>`
+                                        }
+                                        <div class="flex-1">
+                                            <p class="font-bold text-slate-800 flex items-center gap-2">
+                                                ${displayName}
+                                                ${isMe ? '<span class="text-[10px] bg-emerald-500 text-white px-2 py-0.5 rounded-full uppercase shadow-sm">Ви</span>' : ''}
+                                            </p>
+                                            ${user.streak_days > 0 ? `<p class="text-[10px] text-orange-500 font-bold">🔥 ${user.streak_days} днів поспіль</p>` : ''}
+                                        </div>
+                                        <div class="font-black text-emerald-600 text-sm bg-emerald-50 px-3 py-1 rounded-lg">${displayXP} XP</div>
                                     </div>
-                                    <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 border border-slate-200">
-                                        <i data-lucide="user" class="w-5 h-5"></i>
-                                    </div>
-                                    <div class="flex-1">
-                                        <p class="font-bold text-slate-800 flex items-center gap-2">
-                                            ${user.name} 
-                                            ${isMe ? '<span class="text-[10px] bg-emerald-500 text-white px-2 py-0.5 rounded-full uppercase shadow-sm">Ви</span>' : ''}
-                                        </p>
-                                    </div>
-                                    <div class="font-black text-emerald-600 text-sm bg-emerald-50 px-3 py-1 rounded-lg">${displayXP} XP</div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `;
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                }
             } else {
                 // PRIZES TAB
                 html += `<div class="space-y-4 pb-20">`;
-                
-                // MOCK PRIZES VARIATION
-                const currentPrizes = scope === 'GLOBAL' ? [
-                     { rankRange: [1, 1], title: 'Легенда Бріонель', items: ['Автомобіль', 'Поїздка на Мальдіви'], color: 'gold-gradient' },
-                     { rankRange: [2, 10], title: 'Топ Лідер', items: ['MacBook Pro', 'Iphone 16'], color: 'silver-gradient' }
-                ] : DATA.prizes;
 
-                const prizesToShow = scope === 'HISTORY' ? DATA.prizes : currentPrizes;
+                // Призи для глобального рейтингу
+                const globalPrizes = [
+                    { rankRange: [1, 1], title: 'Легенда Бріонель', items: ['Автомобіль', 'Поїздка на Мальдіви'], color: 'gold-gradient' },
+                    { rankRange: [2, 10], title: 'Топ Лідер', items: ['MacBook Pro', 'Iphone 16'], color: 'silver-gradient' },
+                    { rankRange: [11, 50], title: 'Активний Партнер', items: ['AirPods Pro', 'Сертифікат на навчання'], color: 'bg-amber-100' }
+                ];
 
-                prizesToShow.forEach(prize => {
-                    const isActive = myRank >= prize.rankRange[0] && myRank <= prize.rankRange[1];
-                    // Visual logic
-                    let cardClass = `relative bg-white rounded-3xl p-6 border shadow-sm transition-all overflow-hidden group`;
-                    if (isActive && scope !== 'HISTORY') {
-                        cardClass += ` border-emerald-500 ring-4 ring-emerald-500/20 bg-emerald-50`;
-                    } else if (scope === 'HISTORY') {
-                        cardClass += ` border-slate-200 opacity-80`; // Dimmed for history
-                    } else {
-                        cardClass += ` border-slate-200`;
-                    }
+                // TODO: Завантажувати призи з API.getEventPrizes(eventId)
+                const prizesToShow = scope === 'GLOBAL' ? globalPrizes : DATA.prizes;
 
-                    // Badge color logic
-                    let badgeClass = prize.color.includes('gradient') ? prize.color + ' text-white shadow-lg' : prize.color + ' text-slate-600';
-
+                if (prizesToShow.length === 0) {
                     html += `
-                        <div class="${cardClass}">
-                            ${isActive && scope !== 'HISTORY' ? '<div class="absolute top-4 right-4 bg-emerald-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg animate-pulse flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> ВИ ТУТ</div>' : ''}
-                            ${scope === 'HISTORY' && isActive ? '<div class="absolute top-4 right-4 bg-yellow-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1"><i data-lucide="award" class="w-3 h-3"></i> ВИ ОТРИМАЛИ</div>' : ''}
-                            
-                            <div class="flex items-start gap-4">
-                                <div class="w-16 h-16 ${badgeClass} rounded-2xl flex flex-col items-center justify-center flex-shrink-0 border border-white/20">
-                                    <span class="text-[10px] font-bold uppercase opacity-80">Місце</span>
-                                    <span class="text-xl font-black leading-none">${prize.rankRange[0] === prize.rankRange[1] ? prize.rankRange[0] : prize.rankRange[0] + '-' + prize.rankRange[1]}</span>
-                                </div>
-                                
-                                <div>
-                                    <h3 class="text-lg font-bold text-slate-800 mb-1">${prize.title}</h3>
-                                    <ul class="space-y-1 mt-2">
-                                        ${prize.items.map(item => `
-                                            <li class="flex items-center gap-2 text-sm text-slate-600">
-                                                <i data-lucide="gift" class="w-4 h-4 text-purple-500"></i> ${item}
-                                            </li>
-                                        `).join('')}
-                                    </ul>
-                                </div>
-                            </div>
+                        <div class="bg-white rounded-3xl p-8 text-center border border-slate-100">
+                            <i data-lucide="gift" class="w-12 h-12 text-slate-300 mx-auto mb-4"></i>
+                            <p class="text-slate-500">Призи для цієї події ще не оголошені</p>
                         </div>
                     `;
-                });
-                
+                } else {
+                    prizesToShow.forEach(prize => {
+                        const isActive = myRank >= prize.rankRange[0] && myRank <= prize.rankRange[1];
+                        let cardClass = `relative bg-white rounded-3xl p-6 border shadow-sm transition-all overflow-hidden group`;
+                        if (isActive) {
+                            cardClass += ` border-emerald-500 ring-4 ring-emerald-500/20 bg-emerald-50`;
+                        } else {
+                            cardClass += ` border-slate-200`;
+                        }
+
+                        let badgeClass = prize.color.includes('gradient') ? prize.color + ' text-white shadow-lg' : prize.color + ' text-slate-600';
+
+                        html += `
+                            <div class="${cardClass}">
+                                ${isActive ? '<div class="absolute top-4 right-4 bg-emerald-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg animate-pulse flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i> ВИ ТУТ</div>' : ''}
+
+                                <div class="flex items-start gap-4">
+                                    <div class="w-16 h-16 ${badgeClass} rounded-2xl flex flex-col items-center justify-center flex-shrink-0 border border-white/20">
+                                        <span class="text-[10px] font-bold uppercase opacity-80">Місце</span>
+                                        <span class="text-xl font-black leading-none">${prize.rankRange[0] === prize.rankRange[1] ? prize.rankRange[0] : prize.rankRange[0] + '-' + prize.rankRange[1]}</span>
+                                    </div>
+
+                                    <div>
+                                        <h3 class="text-lg font-bold text-slate-800 mb-1">${prize.title}</h3>
+                                        <ul class="space-y-1 mt-2">
+                                            ${prize.items.map(item => `
+                                                <li class="flex items-center gap-2 text-sm text-slate-600">
+                                                    <i data-lucide="gift" class="w-4 h-4 text-purple-500"></i> ${item}
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+
                 html += `</div>`;
             }
 
             html += `</div>`;
             container.innerHTML = html;
+            lucide.createIcons();
         }
 
         // ==========================================
@@ -2698,6 +2841,7 @@
 
             // Завантажуємо івенти користувача
             let userEventsWithDetails = [];
+            let myRank = null;
             if (SupabaseClient.isReady()) {
                 try {
                     const userEvents = await API.getUserEvents();
@@ -2705,13 +2849,24 @@
                 } catch (e) {
                     console.log('Не вдалося завантажити івенти:', e);
                 }
+                // Отримати реальний ранг користувача
+                try {
+                    myRank = await API.getUserRank();
+                } catch (e) {
+                    console.log('Не вдалося отримати ранг:', e);
+                }
+            }
+            // Fallback на локальні дані
+            if (!myRank) {
+                recalcRank();
+                const myUser = DATA.leaderboard.find(u => u.id === 3);
+                myRank = myUser?.rank || 35;
             }
 
             const cat = APP_STATE.cat;
             const status = getUserStatus(APP_STATE.xp);
             const nextStatus = STATUS_LEVELS[STATUS_LEVELS.indexOf(status) + 1];
             const earnedBadges = getEarnedBadges();
-            const myUser = DATA.leaderboard.find(u => u.id === 3);
             const catImgSrc = getCatImageSrc();
             const catMsg = getCatMessage();
             const nextLvlReq = cat.level * 100;
@@ -2760,7 +2915,7 @@
                         </div>
                         <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm text-center">
                             <p class="text-[10px] font-bold uppercase text-slate-400 mb-1">Рейтинг</p>
-                            <p class="text-2xl font-black text-emerald-600">#${myUser.rank}</p>
+                            <p class="text-2xl font-black text-emerald-600">#${myRank}</p>
                         </div>
                         <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm text-center">
                             <p class="text-[10px] font-bold uppercase text-slate-400 mb-1">Завдань</p>
@@ -3305,7 +3460,24 @@
         async function handleLogout() {
             try {
                 await Auth.signOut();
+
+                // Очищаємо стан користувача
+                currentUser = null;
+                userProfile = null;
+
+                // Скидаємо вибраний івент
+                APP_STATE.selectedEvent = null;
+
+                // Оновлюємо UI кнопки
                 updateAuthButton(null);
+
+                // Оновлюємо XP дисплей
+                updateXPDisplay();
+                updateHeaderCat();
+
+                // Перенаправляємо на головну
+                await switchView('dashboard');
+
                 showToast('Ви вийшли з акаунту');
             } catch (error) {
                 showToast(error.message, true);
