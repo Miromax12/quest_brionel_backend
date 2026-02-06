@@ -233,11 +233,12 @@
                 <i data-lucide="alert-triangle" class="w-8 h-8"></i>
             </div>
             <h3 class="text-xl font-bold text-slate-800 mb-2">Підтвердження</h3>
-            <p class="text-sm text-slate-500 mb-4 leading-relaxed">
+            <p id="proof-label" class="text-sm text-slate-500 mb-4 leading-relaxed">
                 Додайте посилання на виконане завдання (Reels, Post, Google Drive) для зарахування балів.
             </p>
-            
-            <input type="text" id="mission-proof-input" placeholder="https://instagram.com/..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-emerald-500" oninput="validateProofInput()">
+
+            <input type="text" id="mission-proof-input" placeholder="https://instagram.com/..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" oninput="validateProofInput()">
+            <p id="proof-error" class="text-xs text-red-500 mt-1 mb-3 min-h-[16px]"></p>
 
             <div class="flex gap-3">
                 <button onclick="closeConfirmModal()" class="flex-1 py-3 text-slate-600 font-bold bg-slate-100 rounded-xl hover:bg-slate-200">Скасувати</button>
@@ -271,46 +272,12 @@
         </div>
     </div>
 
-    <!-- REWARD CLAIM MODAL -->
-    <div id="reward-modal" class="hidden fixed inset-0 z-[80] modal-backdrop flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl w-full max-w-sm p-8 shadow-2xl animate-fade-in text-center relative overflow-hidden">
-             <div class="absolute top-0 left-0 w-full h-2 quest-gradient"></div>
-             
-             <div class="w-20 h-20 bg-yellow-100 text-yellow-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-yellow-200 animate-bounce">
-                <i data-lucide="gift" class="w-10 h-10"></i>
-            </div>
-            
-            <h3 class="text-2xl font-black text-slate-900 mb-2">Вітаємо! 🎉</h3>
-            <p class="text-slate-500 mb-6">Ви отримали нагороду за участь у події "Зимовий Спринт". Ваша активність вражає!</p>
-            
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-6">
-                <p class="text-xs font-bold text-slate-400 uppercase mb-1">Нагорода</p>
-                <p class="font-bold text-emerald-600 text-lg">Набір пробників + 500 XP</p>
-            </div>
-            
-            <button onclick="document.getElementById('reward-modal').classList.add('hidden')" class="w-full py-3 text-white font-bold bg-emerald-500 rounded-xl hover:bg-emerald-600 shadow-lg shadow-emerald-100 transition-all">
-                Чудово!
-            </button>
-        </div>
-    </div>
-
-    <!-- GAME MODALS (Shop & Minigame) -->
-    <div id="game-shop-modal" class="hidden fixed inset-0 z-[80] modal-backdrop flex items-center justify-center p-4">
-        <!-- Injected via JS -->
-    </div>
-    
-    <!-- MINIGAME MODAL (Improved) -->
-    <div id="minigame-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4">
-        <div id="minigame-container" class="relative w-full max-w-md h-[500px] bg-slate-800 rounded-3xl overflow-hidden shadow-2xl border border-slate-700 ring-4 ring-slate-900 flex flex-col cursor-paw">
-            <!-- Injected via JS -->
-        </div>
-    </div>
-
     <!-- SCRIPTS -->
     <script>
         // --- 1. MOCK DATA & STATE ---
         const APP_STATE = {
-            xp: 0,
+            xp: 0,         // Баланс (витрачається на покупки/симуляції)
+            total_xp: 0,   // Загальний XP (тільки росте, для рейтингу)
             view: 'dashboard',
             leaderboardTab: 'RANKING', // RANKING | PRIZES
             leaderboardScope: 'EVENT', // EVENT | GLOBAL | HISTORY
@@ -347,25 +314,29 @@
             }
         };
         
-        // --- 1.1 CAT GAME DATA ---
-        const GAME_DATA = {
-            levels: [
-                { lvl: 1, name: "Кошеня", emoji: "🐱", xpReq: 100 },
-                { lvl: 5, name: "Молодий Кіт", emoji: "😼", xpReq: 500 },
-                { lvl: 10, name: "Практик", emoji: "🧣", xpReq: 1000 },
-                { lvl: 15, name: "Професіонал", emoji: "👔", xpReq: 2000 },
-                { lvl: 20, name: "Лідер", emoji: "🦁", xpReq: 4000 },
-                { lvl: 25, name: "Директор", emoji: "👑", xpReq: 8000 },
-                { lvl: 30, name: "Магнат", emoji: "💎", xpReq: 15000 }
-            ],
-            shop: [
-                { id: 'food_1', name: 'Молоко', icon: '🥛', cost: 20, effect: { health: 10, energy: 5 } },
-                { id: 'food_2', name: 'Рибка', icon: '🐟', cost: 50, effect: { health: 25, mood: 10 } },
-                { id: 'toy_1', name: 'М\'ячик', icon: '🎾', cost: 30, effect: { mood: 20, energy: -5 } },
-                { id: 'study_1', name: 'Книга', icon: '📚', cost: 40, effect: { knowledge: 15, mood: -5 } },
-                { id: 'coffee', name: 'Кава', icon: '☕', cost: 25, effect: { energy: 20, health: -2 } }
-            ]
-        };
+        // --- 1.1 CAT DATA ---
+        const CAT_QUOTES = [
+            { text: "Немає меж тому, що ви можете досягти, крім тих, які ви самі встановлюєте у своїй голові.", author: "Брайан Трейсі" },
+            { text: "Я не є продуктом моїх обставин. Я є продуктом моїх рішень.", author: "Стівен Кові" },
+            { text: "Не дозволяйте страху програти бути сильнішим за азарт перемоги.", author: "Роберт Кіосакі" },
+            { text: "Не бажайте, щоб було легше. Бажайте, щоб ви були кращими.", author: "Джим Рон" },
+            { text: "Усе, що людський розум може осягнути і в що може повірити, він здатний досягти.", author: "Наполеон Гілл" },
+            { text: "Постановка цілей — це перший крок до перетворення невидимого на видиме.", author: "Тоні Роббінс" },
+            { text: "Бездіяльність породжує сумніви і страх. Дія породжує впевненість і сміливість.", author: "Дейл Карнегі" },
+            { text: "Вам не обов'язково бути великим, щоб почати, але ви повинні почати, щоб стати великим.", author: "Зіг Зіглар" },
+            { text: "Якщо ви думаєте, що можете, або думаєте, що не можете — ви в обох випадках праві.", author: "Генрі Форд" },
+            { text: "Зміни важкі на початку, заплутані в середині й прекрасні в кінці.", author: "Робін Шарма" }
+        ];
+
+        function getDailyQuote() {
+            const today = new Date();
+            const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
+            return CAT_QUOTES[dayOfYear % CAT_QUOTES.length];
+        }
+
+        function getCatLevel(totalXP) {
+            return Math.max(1, Math.floor(totalXP / 100) + 1);
+        }
 
         // --- 1.2 STATUS SYSTEM (from TZ) ---
         const STATUS_LEVELS = [
@@ -384,8 +355,7 @@
             { id: 'content_machine', name: 'Контент-машина', description: 'Опублікував 30 одиниць контенту', icon: 'video', color: 'bg-pink-100 text-pink-600', condition: () => false },
             { id: 'first_partner', name: 'Перший партнер', description: 'Запросив першого партнера в команду', icon: 'user-plus', color: 'bg-purple-100 text-purple-600', condition: (state) => state.quests.find(s => s.week === 6)?.missions.find(m => m.id === '6-4')?.isCompleted },
             { id: 'unstoppable', name: 'Невтомний', description: '30 днів активності поспіль', icon: 'zap', color: 'bg-amber-100 text-amber-600', condition: () => false },
-            { id: 'cat_trainer', name: 'Котячий тренер', description: 'Підняв партнера до 5 рівня', icon: 'cat', color: 'bg-indigo-100 text-indigo-600', condition: (state) => state.cat.level >= 5 },
-            { id: 'rich_cat', name: 'Котячий магнат', description: 'Накопичив 500 монет', icon: 'coins', color: 'bg-yellow-100 text-yellow-600', condition: (state) => state.cat.coins >= 500 }
+            { id: 'cat_trainer', name: 'Котячий тренер', description: 'Підняв партнера до 5 рівня', icon: 'cat', color: 'bg-indigo-100 text-indigo-600', condition: (state) => getCatLevel(state.total_xp) >= 5 }
         ];
 
         function getUserStatus(xp) {
@@ -730,11 +700,22 @@
                     const parsed = JSON.parse(saved);
                     // Merge saved state with defaults
                     APP_STATE.xp = parsed.xp || 0;
+                    APP_STATE.total_xp = parsed.total_xp || parsed.xp || 0; // Міграція: якщо total_xp немає, беремо xp
                     APP_STATE.purchasedItems = parsed.purchasedItems || [];
                     APP_STATE.cat = parsed.cat || APP_STATE.cat;
                     APP_STATE.quests = parsed.quests || JSON.parse(JSON.stringify(DATA.stages));
                     APP_STATE.dailyTasks = parsed.dailyTasks || JSON.parse(JSON.stringify(DATA.dailyTasks));
-                    APP_STATE.selectedEvent = parsed.selectedEvent || null; // Restore selected event
+                    APP_STATE.selectedEvent = parsed.selectedEvent || null;
+
+                    // Скидання daily tasks якщо новий день
+                    const savedDate = parsed.dailyTasksDate || '';
+                    const today = new Date().toDateString();
+                    if (savedDate !== today) {
+                        APP_STATE.dailyTasks.forEach(t => t.completed = false);
+                        APP_STATE.dailyTasksDate = today;
+                    } else {
+                        APP_STATE.dailyTasksDate = savedDate;
+                    }
 
                     // --- TREE & STREAK ---
                     APP_STATE.streakDays = parsed.streakDays || 0;
@@ -759,10 +740,12 @@
             try {
                 const toSave = {
                     xp: APP_STATE.xp,
+                    total_xp: APP_STATE.total_xp,
                     purchasedItems: APP_STATE.purchasedItems,
                     cat: APP_STATE.cat,
                     quests: APP_STATE.quests,
                     dailyTasks: APP_STATE.dailyTasks,
+                    dailyTasksDate: APP_STATE.dailyTasksDate || new Date().toDateString(),
                     selectedEvent: APP_STATE.selectedEvent,
                     streakDays: APP_STATE.streakDays,
                     lastActiveDate: APP_STATE.lastActiveDate,
@@ -778,6 +761,7 @@
         if (!loadState()) {
             APP_STATE.quests = JSON.parse(JSON.stringify(DATA.stages));
             APP_STATE.dailyTasks = JSON.parse(JSON.stringify(DATA.dailyTasks));
+            APP_STATE.dailyTasksDate = new Date().toDateString();
         }
 
         // Generate more dummy users for leaderboard
@@ -803,9 +787,6 @@
             const initialView = getViewFromHash();
             switchView(initialView);
 
-            // Simulate cat decay on init
-            processCatDecay();
-
             // --- ADDED: ENTER KEY FOR CONFIRMATION ---
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
@@ -827,7 +808,7 @@
 
         function recalcRank() {
             const myUser = DATA.leaderboard.find(u => u.id === 3);
-            myUser.xp = APP_STATE.xp;
+            myUser.xp = APP_STATE.total_xp;
             
             // Sort leaderboard by XP
             DATA.leaderboard.sort((a, b) => b.xp - a.xp);
@@ -839,23 +820,22 @@
         }
 
         function addXP(amount) {
-            APP_STATE.xp += amount;
-            // Also add Coins/XP to Cat
-            APP_STATE.cat.coins += Math.floor(amount / 5);
-            updateCatStats({ xp: Math.floor(amount / 2), motivation: 5 });
+            APP_STATE.xp += amount;       // Баланс (можна витратити)
+            APP_STATE.total_xp += amount;  // Загальний рейтинг (тільки росте)
 
             recalcRank();
             updateXPDisplay();
-            saveState(); // Persist changes
+            updateHeaderCat();
+            saveState();
             showToast(`+${amount} XP отримано!`);
         }
 
         function spendXP(amount) {
             if (APP_STATE.xp >= amount) {
-                APP_STATE.xp -= amount;
-                recalcRank();
+                APP_STATE.xp -= amount;  // Тільки баланс, total_xp не змінюється
+                // recalcRank НЕ викликаємо - рейтинг не падає
                 updateXPDisplay();
-                saveState(); // Persist changes
+                saveState();
                 return true;
             }
             return false;
@@ -863,6 +843,11 @@
 
         function updateXPDisplay() {
             document.getElementById('user-xp-display').innerText = `${APP_STATE.xp} XP`;
+            // Оновлюємо баланс в профілі якщо є
+            const balanceEl = document.getElementById('profile-balance-xp');
+            if (balanceEl) balanceEl.innerText = APP_STATE.xp;
+            const totalEl = document.getElementById('profile-total-xp');
+            if (totalEl) totalEl.innerText = APP_STATE.total_xp;
         }
 
         function updateHeaderCat() {
@@ -872,7 +857,7 @@
                 catImg.src = getCatImageSrc();
             }
             if (catLevel) {
-                catLevel.innerText = `Lvl ${APP_STATE.cat.level}`;
+                catLevel.innerText = `Lvl ${getCatLevel(APP_STATE.total_xp)}`;
             }
         }
 
@@ -994,38 +979,98 @@
         function requestMissionComplete(week, missionId, element) {
             const stage = APP_STATE.quests.find(s => s.week === week);
             const mission = stage.missions.find(m => m.id === missionId);
-            if (mission.isCompleted) return; 
-            APP_STATE.pendingMission = { week, missionId };
-            
-            // Clear input
-            const input = document.getElementById('mission-proof-input');
-            input.value = '';
-            validateProofInput(); // Reset button state
+            if (mission.isCompleted) return;
+            APP_STATE.pendingMission = { week, missionId, proofType: mission.proofType || 'link' };
 
+            const input = document.getElementById('mission-proof-input');
+            const proofLabel = document.getElementById('proof-label');
+            const proofError = document.getElementById('proof-error');
+            const proofType = mission.proofType || 'link';
+
+            // Налаштування модалки під тип proof
+            input.value = '';
+            if (proofError) proofError.textContent = '';
+
+            if (proofType === 'none' || !mission.requiresProof) {
+                // Без доказу — ховаємо поле
+                input.style.display = 'none';
+                if (proofLabel) proofLabel.style.display = 'none';
+                if (proofError) proofError.style.display = 'none';
+            } else {
+                input.style.display = '';
+                if (proofLabel) proofLabel.style.display = '';
+                if (proofError) { proofError.style.display = ''; proofError.textContent = ''; }
+
+                if (proofType === 'link') {
+                    input.placeholder = 'https://instagram.com/p/... або інше посилання';
+                    input.type = 'url';
+                    if (proofLabel) proofLabel.textContent = 'Додайте посилання на виконане завдання (Reels, Post, Google Drive)';
+                } else if (proofType === 'image') {
+                    input.placeholder = 'https://drive.google.com/... (посилання на скріншот)';
+                    input.type = 'url';
+                    if (proofLabel) proofLabel.textContent = 'Додайте посилання на скріншот або фото (Google Drive, Imgur тощо)';
+                } else if (proofType === 'text') {
+                    input.placeholder = 'Опишіть що ви зробили...';
+                    input.type = 'text';
+                    if (proofLabel) proofLabel.textContent = 'Опишіть виконане завдання текстом (мін. 10 символів)';
+                }
+            }
+
+            validateProofInput(); // Reset button state
             document.getElementById('confirm-modal').classList.remove('hidden');
-            
+
             const confirmBtn = document.getElementById('confirm-btn-action');
             confirmBtn.onclick = async function() {
-                // Disable button while processing
+                // Фінальна валідація перед відправкою
+                if (!validateProofInput()) return;
+
                 confirmBtn.disabled = true;
                 confirmBtn.textContent = 'Зберігаю...';
-
-                const proofLink = input.value;
-                console.log(`Mission Completed. Proof: ${proofLink}`);
 
                 await completeMission(APP_STATE.pendingMission.week, APP_STATE.pendingMission.missionId);
                 closeConfirmModal();
 
-                // Reset button
                 confirmBtn.disabled = false;
-                confirmBtn.textContent = 'Підтвердити';
+                confirmBtn.textContent = 'Надіслати';
             };
         }
 
         function validateProofInput() {
             const input = document.getElementById('mission-proof-input');
             const btn = document.getElementById('confirm-btn-action');
-            if(input.value.trim().length > 5) {
+            const proofError = document.getElementById('proof-error');
+            const proofType = APP_STATE.pendingMission?.proofType || 'link';
+            const value = input.value.trim();
+
+            // Якщо proof не потрібен — кнопка активна
+            if (input.style.display === 'none') {
+                btn.disabled = false;
+                btn.classList.remove('bg-slate-300', 'cursor-not-allowed');
+                btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600', 'shadow-lg');
+                return true;
+            }
+
+            let isValid = false;
+            let errorMsg = '';
+
+            if (proofType === 'link' || proofType === 'image') {
+                // Перевірка URL
+                try {
+                    const url = new URL(value);
+                    isValid = url.protocol === 'http:' || url.protocol === 'https:';
+                    if (!isValid) errorMsg = 'Посилання має починатися з https://';
+                } catch {
+                    isValid = false;
+                    if (value.length > 0) errorMsg = 'Введіть коректне посилання (https://...)';
+                }
+            } else if (proofType === 'text') {
+                isValid = value.length >= 10;
+                if (!isValid && value.length > 0) errorMsg = `Мінімум 10 символів (зараз ${value.length})`;
+            }
+
+            if (proofError) proofError.textContent = errorMsg;
+
+            if (isValid) {
                 btn.disabled = false;
                 btn.classList.remove('bg-slate-300', 'cursor-not-allowed');
                 btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600', 'shadow-lg');
@@ -1034,6 +1079,7 @@
                 btn.classList.add('bg-slate-300', 'cursor-not-allowed');
                 btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600', 'shadow-lg');
             }
+            return isValid;
         }
 
         function closeConfirmModal() {
@@ -1068,589 +1114,45 @@
                 lucide.createIcons();
             }
         }
-        
-        // --- PRIZE CLAIMING LOGIC ---
-        function claimPrize() {
-            const modal = document.getElementById('reward-modal');
-            modal.classList.remove('hidden');
-            
-            // Create confetti
-            for (let i = 0; i < 50; i++) {
-                const confetti = document.createElement('div');
-                confetti.classList.add('confetti');
-                confetti.style.left = Math.random() * 100 + 'vw';
-                confetti.style.animationDuration = (Math.random() * 2 + 1) + 's';
-                confetti.style.backgroundColor = ['#10b981', '#fbbf24', '#f472b6', '#3b82f6'][Math.floor(Math.random() * 4)];
-                document.body.appendChild(confetti);
-                
-                // Cleanup confetti
-                setTimeout(() => confetti.remove(), 3000);
-            }
-            
-            lucide.createIcons();
-        }
-
-
         // ==========================================
-        // === PARTNER GAME MODULE (BRIONEL CAT) ===
+        // === PARTNER MODULE (BRIONEL CAT) ===
         // ==========================================
 
-        function processCatDecay() {
-            // In a real app, calculate diff between Date.now() and lastLogin
-            // For demo, we just simulate small decay
-            APP_STATE.cat.stats.energy = Math.max(0, APP_STATE.cat.stats.energy - 5);
-            APP_STATE.cat.stats.mood = Math.max(0, APP_STATE.cat.stats.mood - 2);
-            updateHeaderCat(); // Update cat badge after decay
-        }
-
-        function updateCatStats(changes) {
-            const s = APP_STATE.cat.stats;
-            if(changes.health) s.health = Math.min(100, Math.max(0, s.health + changes.health));
-            if(changes.knowledge) s.knowledge = Math.min(100, Math.max(0, s.knowledge + changes.knowledge));
-            if(changes.energy) s.energy = Math.min(100, Math.max(0, s.energy + changes.energy));
-            if(changes.mood) s.mood = Math.min(100, Math.max(0, s.mood + changes.mood));
-            if(changes.motivation) s.motivation = Math.min(100, Math.max(0, s.motivation + changes.motivation));
-
-            // Level Up Logic - циклічно підвищуємо рівень
-            if(changes.xp) {
-                APP_STATE.cat.xp += changes.xp;
-                // Перевіряємо level-up (може бути кілька рівнів одразу)
-                checkCatLevelUp();
+        function isCatSad() {
+            // Перевіряємо last_sign_in_at з Supabase
+            if (currentUser && currentUser.last_sign_in_at) {
+                const lastSignIn = new Date(currentUser.last_sign_in_at);
+                const now = new Date();
+                const diffDays = (now - lastSignIn) / (1000 * 60 * 60 * 24);
+                if (diffDays > 3) return true;
             }
-            saveState(); // Persist cat state changes
-            updateHeaderCat(); // Update cat badge in header
-        }
-
-        /**
-         * Перевірка та автоматичний level-up кота
-         * Викликається після нарахування XP
-         */
-        function checkCatLevelUp() {
-            let leveledUp = false;
-            // Циклічно підвищуємо рівень поки XP достатньо
-            while (true) {
-                const nextLvlReq = APP_STATE.cat.level * 100;
-                if (APP_STATE.cat.xp >= nextLvlReq) {
-                    APP_STATE.cat.level++;
-                    APP_STATE.cat.xp -= nextLvlReq;
-                    leveledUp = true;
-                } else {
-                    break;
-                }
-            }
-            if (leveledUp) {
-                showToast(`Ваш партнер підняв рівень! ${APP_STATE.cat.level} LVL 🎉`);
-                saveState();
-                updateHeaderCat();
-            }
-            return leveledUp;
-        }
-
-        /**
-         * Додати XP коту (50% від загального XP)
-         */
-        function addCatXP(xpAmount) {
-            const catXP = Math.floor(xpAmount * 0.5);
-            APP_STATE.cat.xp += catXP;
-            checkCatLevelUp();
-            saveState();
+            return false;
         }
 
         function getCatImageSrc() {
-            const cat = APP_STATE.cat;
-            const isSad = cat.stats.energy < 30 || cat.stats.mood < 30;
+            const catLevel = getCatLevel(APP_STATE.total_xp);
+            const sad = isCatSad();
 
             // Determine cat tier based on level
-            // Level 1-4: cat_1, Level 5-9: cat_2, Level 10+: cat_3
             let tier = 1;
-            if (cat.level >= 10) tier = 3;
-            else if (cat.level >= 5) tier = 2;
+            if (catLevel >= 10) tier = 3;
+            else if (catLevel >= 5) tier = 2;
 
-            // Return appropriate image
-            if (isSad) {
+            if (sad) {
                 return `img/cat_${tier}_sad.png`;
             }
             return `img/cat_${tier}.png`;
         }
 
         function getCatMessage() {
-            const s = APP_STATE.cat.stats;
-            // NEW LOGIC: Specific Warnings
-            if(s.health < 30) return "Мені не добре... 🤒";
-            if(s.energy < 30) return "Я втомлений... 😴";
-            if(s.mood < 30) return "Хочу грати... 😿";
-            return "Ми порвемо цей ринок! 🚀";
+            if (isCatSad()) return "Я сумую... Де ти був? 😿";
+            const quote = getDailyQuote();
+            return `"${quote.text}" — ${quote.author}`;
         }
-
-        function renderCatGame(container) {
-            const cat = APP_STATE.cat;
-            const msg = getCatMessage();
-            const nextLvlReq = cat.level * 100;
-            const catImgSrc = getCatImageSrc();
-            
-            // NEW LOGIC: Calculate grayscale class based on Energy
-            let imgClass = "w-40 h-40 md:w-64 md:h-64 object-contain drop-shadow-xl transition-all";
-            if (cat.stats.energy < 20) {
-                imgClass += " grayscale-heavy";
-            } else if (cat.stats.energy < 50) {
-                imgClass += " grayscale-light";
-            }
-
-            const statBar = (label, val, icon, color) => `
-                <div class="mb-3">
-                    <div class="flex justify-between text-xs font-bold mb-1 text-slate-500">
-                        <span class="flex items-center gap-1"><i data-lucide="${icon}" class="w-3 h-3"></i> ${label}</span>
-                        <span>${val}%</span>
-                    </div>
-                    <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full ${color} transition-all duration-500" style="width: ${val}%"></div>
-                    </div>
-                </div>
-            `;
-
-            let html = `
-                <div class="animate-fade-in max-w-5xl mx-auto pb-20">
-                    
-                    <header class="text-center mb-6">
-                        <h2 class="text-3xl font-extrabold text-slate-900 mb-1">Мій Партнер</h2>
-                        <p class="text-slate-500 text-sm">Ваш віртуальний асистент, який росте разом з вашим бізнесом.<br>Доглядайте за ним, виконуючи реальні дії.</p>
-                    </header>
-
-                    <!-- Top Info (Mobile Only) -->
-                    <div class="flex justify-between items-center mb-6 md:hidden">
-                        <div class="bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-100 font-bold text-slate-700 flex items-center gap-2">
-                             <span>💰 ${cat.coins}</span>
-                             <button onclick="openGameShop()" class="bg-emerald-100 text-emerald-600 p-1 rounded hover:bg-emerald-200"><i data-lucide="plus" class="w-3 h-3"></i></button>
-                        </div>
-                        <div class="bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-100 font-bold text-slate-700">
-                            Lvl ${cat.level}
-                        </div>
-                    </div>
-
-                    <!-- DESKTOP SPLIT LAYOUT -->
-                    <div class="flex flex-col md:flex-row md:gap-8 items-start">
-                        
-                        <!-- LEFT COLUMN: CAT VISUAL -->
-                        <div class="w-full md:w-1/2">
-                            <div class="bg-white rounded-3xl p-8 shadow-sm border border-slate-100 text-center relative overflow-hidden mb-6 h-full min-h-[400px] flex flex-col justify-center">
-                                <div class="absolute top-0 left-0 w-full h-2 quest-gradient"></div>
-                                
-                                <!-- Speech Bubble -->
-                                <div class="inline-block bg-slate-100 px-4 py-2 rounded-xl rounded-bl-none text-xs font-bold text-slate-600 mb-6 animate-bounce mx-auto">
-                                    ${msg}
-                                </div>
-
-                                <!-- The Cat (Larger on Desktop) -->
-                                <div class="mb-8 animate-float cursor-pointer select-none transition-transform active:scale-95 flex justify-center" onclick="petCat()">
-                                    <img src="${catImgSrc}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/616/616430.png'" alt="Cat" class="${imgClass}">
-                                </div>
-                                
-                                <!-- XP Bar -->
-                                <div class="max-w-xs mx-auto mb-2 w-full">
-                                    <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-1">
-                                        <span>XP Партнера</span>
-                                        <span>${cat.xp} / ${nextLvlReq}</span>
-                                    </div>
-                                    <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                                        <div class="h-full bg-indigo-500 transition-all duration-500" style="width: ${(cat.xp/nextLvlReq)*100}%"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- RIGHT COLUMN: STATS & ACTIONS -->
-                        <div class="w-full md:w-1/2 space-y-6">
-                            
-                            <!-- Desktop Top Info -->
-                            <div class="hidden md:flex justify-between items-center bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
-                                <div class="font-bold text-slate-700 flex items-center gap-2">
-                                     <span class="text-slate-400 uppercase text-xs">Баланс:</span>
-                                     <span class="text-xl">💰 ${cat.coins}</span>
-                                     <button onclick="openGameShop()" class="bg-emerald-100 text-emerald-600 p-1.5 rounded-lg hover:bg-emerald-200 transition-colors"><i data-lucide="plus" class="w-4 h-4"></i></button>
-                                </div>
-                                <div class="font-bold text-slate-700 text-xl">
-                                    <span class="text-slate-400 uppercase text-xs mr-2">Рівень:</span> ${cat.level}
-                                </div>
-                            </div>
-
-                            <!-- STATS GRID -->
-                            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
-                                <h3 class="text-sm font-bold text-slate-800 mb-4 uppercase tracking-wider">Стан Партнера</h3>
-                                ${statBar('Здоров\'я', cat.stats.health, 'heart', 'bg-red-500')}
-                                ${statBar('Енергія', cat.stats.energy, 'battery-charging', 'bg-emerald-500')}
-                                ${statBar('Настрій', cat.stats.mood, 'smile', 'bg-amber-400')}
-                                ${statBar('Знання', cat.stats.knowledge, 'book-open', 'bg-blue-500')}
-                            </div>
-
-                            <!-- ACTIONS -->
-                            <div class="grid grid-cols-2 gap-3">
-                                 <button onclick="openGameShop()" class="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col items-center gap-2 hover:border-emerald-300 hover:bg-emerald-50 transition-all">
-                                    <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center text-amber-600"><i data-lucide="shopping-basket"></i></div>
-                                    <span class="font-bold text-sm">Магазин</span>
-                                </button>
-
-                                <button onclick="openMiniGame()" class="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col items-center gap-2 hover:border-emerald-300 hover:bg-emerald-50 transition-all">
-                                    <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600"><i data-lucide="gamepad-2"></i></div>
-                                    <span class="font-bold text-sm">Грати</span>
-                                </button>
-
-                                 <button onclick="trainCat()" class="bg-white border border-slate-200 p-4 rounded-2xl flex flex-col items-center gap-2 hover:border-emerald-300 hover:bg-emerald-50 transition-all">
-                                    <div class="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center text-purple-600"><i data-lucide="graduation-cap"></i></div>
-                                    <span class="font-bold text-sm">Навчання</span>
-                                </button>
-
-                                 <button onclick="workCat()" class="quest-gradient text-white p-4 rounded-2xl flex flex-col items-center gap-2 shadow-lg shadow-emerald-200 hover:opacity-90 transition-all">
-                                    <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-white"><i data-lucide="briefcase"></i></div>
-                                    <span class="font-bold text-sm">Працювати</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- INSTRUCTIONS (Full width) -->
-                    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 mt-6">
-                        <div class="flex items-center gap-2 mb-4">
-                            <i data-lucide="info" class="w-5 h-5 text-blue-500"></i>
-                            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Як доглядати за партнером</h3>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-slate-600">
-                             <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                                <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2"><i data-lucide="battery-charging" class="w-4 h-4 text-emerald-500"></i> Енергія - це гроші</h4>
-                                <p class="mb-2">Щоб відправити партнера <strong>"Працювати"</strong> (і заробити реальні XP та монети), йому потрібна Енергія.</p>
-                                <p>Якщо енергія впала - купіть йому <strong>Каву</strong> або <strong>Їжу</strong> в магазині.</p>
-                            </div>
-
-                             <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                                <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2"><i data-lucide="shopping-basket" class="w-4 h-4 text-amber-500"></i> Навіщо Магазин?</h4>
-                                <p class="mb-2">У магазині ви обмінюєте зароблені монети на відновлення показників.</p>
-                                <ul class="list-disc pl-4 space-y-1 text-xs">
-                                    <li><strong>Кава/Молоко:</strong> Відновлює Енергію.</li>
-                                    <li><strong>Іграшки:</strong> Піднімають Настрій (потрібен для ефективної роботи).</li>
-                                    <li><strong>Книги:</strong> Дають Знання (пришвидшують ріст рівня).</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-            container.innerHTML = html;
-        }
-
-        // --- GAME ACTIONS ---
 
         function petCat() {
-            updateCatStats({ mood: 5 });
             showToast("Муррр! 🥰");
-            renderProfile(document.getElementById('app-content'));
-            lucide.createIcons();
         }
-
-        function trainCat() {
-            if(APP_STATE.cat.stats.energy < 20) {
-                showToast("Занадто втомлений для навчання!", true);
-                return;
-            }
-            updateCatStats({ knowledge: 10, energy: -20, xp: 20 });
-            showToast("Знання отримано!");
-            renderProfile(document.getElementById('app-content'));
-            lucide.createIcons();
-        }
-
-        function workCat() {
-             if(APP_STATE.cat.stats.energy < 30) {
-                showToast("Треба відпочити! Купіть кави в магазині.", true);
-                return;
-            }
-            // Work converts Cat Energy to Real XP and Coins
-            updateCatStats({ energy: -30, mood: -5, xp: 50 });
-            APP_STATE.cat.coins += 20;
-
-            // Add REAL XP to user
-            addXP(10);
-
-            // Stay on Profile view
-            APP_STATE.view = 'profile';
-            renderProfile(document.getElementById('app-content'));
-            lucide.createIcons();
-        }
-
-        // --- SHOP MODULE ---
-        function openGameShop() {
-            const modal = document.getElementById('game-shop-modal');
-            let html = `
-                <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl animate-fade-in">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-xl font-bold">Зоомагазин</h3>
-                        <button onclick="document.getElementById('game-shop-modal').classList.add('hidden')" class="p-2 bg-slate-100 rounded-full"><i data-lucide="x" class="w-4 h-4"></i></button>
-                    </div>
-                    <div class="bg-amber-50 p-3 rounded-xl mb-4 text-center font-bold text-amber-700">
-                        Ваш баланс: ${APP_STATE.cat.coins} 💰
-                    </div>
-                    <div class="space-y-3">
-                        ${GAME_DATA.shop.map(item => `
-                            <div class="flex items-center justify-between p-3 border border-slate-100 rounded-xl hover:bg-slate-50">
-                                <div class="flex items-center gap-3">
-                                    <div class="text-2xl">${item.icon}</div>
-                                    <div>
-                                        <div class="font-bold text-sm">${item.name}</div>
-                                        <div class="text-xs text-slate-400">
-                                            ${Object.entries(item.effect).map(([k,v]) => `${k}: ${v>0?'+':''}${v}`).join(', ')}
-                                        </div>
-                                    </div>
-                                </div>
-                                <button onclick="buyGameItem('${item.id}')" class="bg-emerald-500 text-white text-xs font-bold px-3 py-2 rounded-lg hover:bg-emerald-600">
-                                    ${item.cost} 💰
-                                </button>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            `;
-            modal.innerHTML = html;
-            modal.classList.remove('hidden');
-            lucide.createIcons();
-        }
-
-        function buyGameItem(itemId) {
-            const item = GAME_DATA.shop.find(i => i.id === itemId);
-            if(APP_STATE.cat.coins >= item.cost) {
-                APP_STATE.cat.coins -= item.cost;
-                updateCatStats(item.effect);
-                saveState(); // Persist purchase
-                showToast(`Куплено: ${item.name}`);
-                openGameShop(); // Re-render shop
-                renderProfile(document.getElementById('app-content')); // Update profile stats
-            } else {
-                showToast("Не вистачає монет!", true);
-            }
-        }
-
-        // --- MINI GAME MODULE (IMPROVED) ---
-        let gameInterval;
-        let gameScore = 0;
-        let gameTime = 30;
-
-        function openMiniGame() {
-            const modal = document.getElementById('minigame-modal');
-            modal.classList.remove('hidden');
-            modal.style.display = 'flex'; // Ensure flex layout
-
-            const container = document.getElementById('minigame-container');
-            
-            // Initial Instruction Overlay
-            container.innerHTML = `
-                <!-- INSTRUCTION SCREEN -->
-                <div id="game-instructions" class="absolute inset-0 z-20 bg-slate-800 flex flex-col items-center justify-center text-center p-6 space-y-6">
-                    <div class="w-20 h-20 bg-slate-700 rounded-full flex items-center justify-center mb-2 animate-bounce">
-                        <span class="text-4xl">🐾</span>
-                    </div>
-                    <div>
-                        <h3 class="text-2xl font-black text-white mb-2">Злови здобич!</h3>
-                        <p class="text-slate-400 text-sm">Тренуй реакцію мисливця.</p>
-                    </div>
-                    <ul class="text-left text-slate-300 text-sm space-y-2 bg-slate-700/50 p-4 rounded-xl w-full">
-                        <li class="flex items-center gap-2"><i data-lucide="mouse-pointer-2" class="w-4 h-4 text-emerald-400"></i> Клікай швидко!</li>
-                        <li class="flex items-center gap-2 text-slate-400 text-xs pl-6">Об'єкти зникають самі через 2 сек.</li>
-                        <li class="flex items-center gap-2"><i data-lucide="coins" class="w-4 h-4 text-yellow-400"></i> 1 м'яч = 2 монети</li>
-                        <li class="flex items-center gap-2 text-red-400 font-bold"><i data-lucide="bomb" class="w-4 h-4"></i> Уникай бомб (-5 очок)</li>
-                    </ul>
-                    <button onclick="startGameLoop()" class="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-900/20 transition-all transform hover:scale-[1.02]">
-                        Почати полювання
-                    </button>
-                    <button onclick="closeMiniGame()" class="text-slate-500 hover:text-slate-300 text-xs font-bold mt-4">Вийти</button>
-                </div>
-            `;
-            lucide.createIcons();
-        }
-
-        function startGameLoop() {
-            const container = document.getElementById('minigame-container');
-            gameScore = 0;
-            gameTime = 30;
-
-            // Render Game Interface
-            container.innerHTML = `
-                <div class="relative w-full h-full bg-slate-900">
-                    <!-- HUD -->
-                    <div class="absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10 pointer-events-none">
-                        <div class="bg-slate-800/80 backdrop-blur border border-slate-700 text-white font-bold px-4 py-2 rounded-xl flex items-center gap-2 shadow-lg">
-                            <span class="text-2xl">🏆</span> <span id="game-score">0</span>
-                        </div>
-                        <div class="bg-slate-800/80 backdrop-blur border border-slate-700 text-white font-bold px-4 py-2 rounded-xl flex items-center gap-2 shadow-lg">
-                            <span class="text-2xl">⏳</span> <span id="game-timer">30</span>
-                        </div>
-                    </div>
-                    
-                    <!-- Close Button -->
-                    <button onclick="closeMiniGame()" class="absolute top-4 right-1/2 translate-x-1/2 bg-white/10 hover:bg-white/20 text-white p-2 rounded-full z-20 backdrop-blur transition-colors cursor-pointer pointer-events-auto">
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
-
-                    <!-- Game Area -->
-                    <div id="game-area" class="w-full h-full relative overflow-hidden cursor-paw"></div>
-                </div>
-            `;
-            lucide.createIcons();
-
-            spawnBall(); // Start spawning
-            
-            gameInterval = setInterval(() => {
-                gameTime--;
-                const timerEl = document.getElementById('game-timer');
-                if(timerEl) timerEl.innerText = gameTime;
-                if(gameTime <= 0) endMiniGame();
-            }, 1000);
-        }
-
-        function spawnBall() {
-            if(gameTime <= 0) return;
-
-            const area = document.getElementById('game-area');
-            if(!area) return;
-
-            // LIMIT CONCURRENT ITEMS TO 3-4
-            if (area.children.length >= 3) {
-                setTimeout(spawnBall, 500); // Wait a bit and try again
-                return;
-            }
-            
-            const ball = document.createElement('div');
-            ball.classList.add('game-ball'); // Add class for animation targeting
-            
-            // Random chance for special items
-            const rand = Math.random();
-            let type = 'normal'; // normal, bomb, gold
-            let content = '🎾';
-            let bgClass = 'bg-orange-400 border-white shadow-[0_0_20px_rgba(251,146,60,0.5)]';
-            let lifeTime = 2000; // ms before disappearing
-            
-            if (rand < 0.2) { 
-                type = 'bomb';
-                content = '💣';
-                bgClass = 'bg-red-500 border-red-200 shadow-[0_0_20px_rgba(239,68,68,0.5)]';
-                lifeTime = 1500; // Bombs disappear faster
-            } else if (rand > 0.9) {
-                type = 'gold';
-                content = '🌟';
-                bgClass = 'bg-yellow-400 border-yellow-100 shadow-[0_0_20px_rgba(250,204,21,0.5)] animate-spin-slow';
-                lifeTime = 1200; // Gold is harder to catch
-            }
-
-            ball.className = `absolute w-14 h-14 ${bgClass} rounded-full border-4 cursor-paw flex items-center justify-center text-2xl active:scale-90 transition-transform z-0 hover:brightness-110 select-none`;
-            ball.innerHTML = content;
-            
-            // Calculate boundaries based on container size, not window
-            const rect = area.getBoundingClientRect();
-            const maxW = rect.width - 60; 
-            const maxH = rect.height - 60;
-            
-            ball.style.left = Math.random() * maxW + 'px';
-            ball.style.top = Math.random() * maxH + 'px';
-            ball.style.transform = 'scale(0)'; // Start small
-
-            // SPAWN ANIMATION
-            requestAnimationFrame(() => {
-                ball.style.transform = 'scale(1)';
-            });
-            
-            // AUTO REMOVE TIMER
-            const removeTimer = setTimeout(() => {
-                if(ball && ball.parentNode) {
-                    ball.style.transform = 'scale(0)';
-                    setTimeout(() => { if(ball.parentNode) ball.remove(); }, 200);
-                }
-            }, lifeTime);
-
-            ball.onclick = (e) => {
-                e.stopPropagation(); // Prevent issues
-                clearTimeout(removeTimer); // Stop auto-remove
-                
-                if (type === 'bomb') {
-                    gameScore = Math.max(0, gameScore - 5);
-                    // Shake effect on container
-                    const container = document.getElementById('minigame-container');
-                    container.classList.add('animate-shake');
-                    setTimeout(()=>container.classList.remove('animate-shake'), 500);
-                } else if (type === 'gold') {
-                    gameScore += 5;
-                    gameTime += 5; // Bonus time!
-                    const timerEl = document.getElementById('game-timer');
-                    if(timerEl) timerEl.innerText = gameTime;
-                } else {
-                    gameScore++;
-                }
-
-                const scoreEl = document.getElementById('game-score');
-                if(scoreEl) scoreEl.innerText = gameScore;
-                
-                // Pop effect
-                ball.style.transform = "scale(1.5)";
-                ball.style.opacity = "0";
-                setTimeout(() => ball.remove(), 200);
-                
-                // Immediately try to spawn another one
-                // setTimeout(spawnBall, 200); 
-            };
-            
-            area.appendChild(ball);
-
-            // Schedule next spawn randomly
-            const nextSpawnTime = Math.random() * 800 + 400; // 0.4s - 1.2s
-            setTimeout(spawnBall, nextSpawnTime);
-        }
-
-        function endMiniGame() {
-            clearInterval(gameInterval);
-            // Clear balls
-            const area = document.getElementById('game-area');
-            if(area) area.innerHTML = '';
-
-            const reward = Math.floor(gameScore * 2);
-            APP_STATE.cat.coins += reward;
-            updateCatStats({ energy: -10, mood: 20 });
-            saveState(); // Persist game rewards 
-            
-            // Show Result Screen
-            const container = document.getElementById('minigame-container');
-            container.innerHTML = `
-                <div class="absolute inset-0 z-20 bg-slate-900 flex flex-col items-center justify-center text-center p-6 animate-fade-in">
-                    <div class="w-24 h-24 bg-emerald-500/20 rounded-full flex items-center justify-center mb-4 ring-4 ring-emerald-500/40">
-                        <span class="text-4xl">🎉</span>
-                    </div>
-                    <h3 class="text-3xl font-black text-white mb-2">Час вийшов!</h3>
-                    <p class="text-slate-400 mb-6">Ти справжній хижак!</p>
-
-                    <div class="grid grid-cols-2 gap-4 w-full mb-6">
-                        <div class="bg-slate-800 p-4 rounded-2xl">
-                            <div class="text-xs text-slate-500 uppercase font-bold">Рахунок</div>
-                            <div class="text-2xl text-white font-black">${gameScore}</div>
-                        </div>
-                        <div class="bg-slate-800 p-4 rounded-2xl border border-yellow-500/30">
-                            <div class="text-xs text-yellow-500 uppercase font-bold">Заробіток</div>
-                            <div class="text-2xl text-yellow-400 font-black">+${reward} 💰</div>
-                        </div>
-                    </div>
-
-                    <button onclick="closeMiniGame()" class="w-full py-4 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition-all">
-                        Забрати нагороду
-                    </button>
-                </div>
-            `;
-            renderProfile(document.getElementById('app-content'));
-        }
-
-        function closeMiniGame() {
-            clearInterval(gameInterval);
-            const modal = document.getElementById('minigame-modal');
-            modal.classList.add('hidden');
-            modal.style.display = 'none'; // Force hide
-            // Update profile view if we're on profile tab
-            if (APP_STATE.view === 'profile') {
-                renderProfile(document.getElementById('app-content'));
-                lucide.createIcons();
-            }
-        }
-
 
         // --- RENDERERS (Updated) ---
 
@@ -1705,8 +1207,8 @@
                                 <div class="w-14 h-14 bg-violet-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
                                     <i data-lucide="cat" class="w-7 h-7 text-violet-600"></i>
                                 </div>
-                                <h3 class="text-lg font-bold text-slate-800 mb-2">Котик</h3>
-                                <p class="text-sm text-slate-500">Доглядайте за віртуальним котиком, який росте разом з вами</p>
+                                <h3 class="text-lg font-bold text-slate-800 mb-2">Ваш Партнер</h3>
+                                <p class="text-sm text-slate-500">Віртуальний помічник що відображає статус вашого прогресу в навчанні</p>
                             </div>
                         </div>
                     </div>
@@ -1737,8 +1239,8 @@
             else if(!nextPrize) nextPrize = DATA.prizes[DATA.prizes.length - 1]; // Lowest tier
 
             // --- TREE CALCULATIONS ---
-            const treeStage = getTreeStage(APP_STATE.xp);
-            const treeProgress = getTreeProgress(APP_STATE.xp);
+            const treeStage = getTreeStage(APP_STATE.total_xp);
+            const treeProgress = getTreeProgress(APP_STATE.total_xp);
             const isTop3 = myRank <= 3;
             const weather = getWeather(APP_STATE.lastActiveDate, isTop3, APP_STATE.isReturning);
             const streak = getStreakMultiplier(APP_STATE.streakDays);
@@ -1806,7 +1308,7 @@
                                 <!-- Mini stages preview -->
                                 <div class="flex gap-2 mt-4 flex-wrap justify-center md:justify-start">
                                     ${TREE_STAGES.map(s => `
-                                        <div class="text-center ${APP_STATE.xp >= s.minXP ? 'opacity-100' : 'opacity-30'} transition-opacity">
+                                        <div class="text-center ${APP_STATE.total_xp >= s.minXP ? 'opacity-100' : 'opacity-30'} transition-opacity">
                                             <div class="text-xl ${s.id === treeStage.id ? 'ring-2 ring-emerald-500 ring-offset-2 rounded-lg' : ''}">${s.icon}</div>
                                             <p class="text-[9px] font-bold text-slate-500">${s.minXP}+</p>
                                         </div>
@@ -1911,12 +1413,13 @@
             const task = APP_STATE.dailyTasks.find(t => t.id === taskId);
             if (task && !task.completed) {
                 task.completed = true;
+                APP_STATE.dailyTasksDate = new Date().toDateString();
 
                 // Update streak and activity tracking
                 updateActivityStreak();
 
                 addXP(task.xp);
-                saveState(); // Persist daily task completion
+                saveState();
                 await renderDashboard(document.getElementById('app-content'), false);
                 lucide.createIcons();
             }
@@ -1997,6 +1500,29 @@
                 }
             }
 
+            // Завантажуємо статистику квестів для кожного івенту
+            const questStats = {}; // { eventId: { total: N, completed: M } }
+            if (SupabaseClient.isReady()) {
+                await Promise.all(events.map(async (event) => {
+                    try {
+                        const quests = await API.getQuests(event.id);
+                        const totalQuests = quests.length;
+                        let completedQuests = 0;
+
+                        // Якщо користувач авторизований, рахуємо виконані
+                        if (currentUser) {
+                            const userProgress = await API.getUserQuestProgress(event.id);
+                            completedQuests = userProgress.length;
+                        }
+
+                        questStats[event.id] = { total: totalQuests, completed: completedQuests };
+                    } catch (e) {
+                        console.log(`Не вдалося завантажити квести для ${event.id}:`, e);
+                        questStats[event.id] = { total: 0, completed: 0 };
+                    }
+                }));
+            }
+
             // Розділяємо на "Мої" та "Інші"
             const myEvents = events.filter(e => userEventIds.has(e.id));
             const otherEvents = events.filter(e => !userEventIds.has(e.id));
@@ -2006,6 +1532,9 @@
                 const endDate = event.end_date ? new Date(event.end_date).toLocaleDateString('uk-UA') : '';
                 const userEvent = userEvents.find(ue => ue.event_id === event.id);
                 const eventXP = userEvent?.event_xp || 0;
+                const stats = questStats[event.id] || { total: 0, completed: 0 };
+                const hasQuests = stats.total > 0;
+                const questProgress = hasQuests ? Math.round((stats.completed / stats.total) * 100) : 0;
 
                 return `
                     <div onclick="openAgreementModal('${event.id}')" class="bg-white rounded-3xl p-6 border-2 ${isMyEvent ? 'border-emerald-300 hover:border-emerald-500' : 'border-slate-100 hover:border-slate-300'} cursor-pointer shadow-sm hover:shadow-xl transition-all group relative overflow-hidden">
@@ -2020,12 +1549,25 @@
                         <h3 class="text-xl font-bold text-slate-800 mb-2">${event.title}</h3>
                         <p class="text-sm text-slate-500 mb-4">${event.description || ''}</p>
 
-                        <div class="flex items-center gap-4 text-xs font-bold text-slate-400">
+                        <div class="flex items-center flex-wrap gap-3 text-xs font-bold text-slate-400">
                             ${endDate ? `<span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3 h-3"></i> до ${endDate}</span>` : ''}
+                            ${hasQuests ? `<span class="flex items-center gap-1 ${isMyEvent && stats.completed > 0 ? 'text-violet-600' : ''}"><i data-lucide="list-checks" class="w-3 h-3"></i> ${stats.completed}/${stats.total} квестів</span>` : ''}
                             ${isMyEvent && eventXP > 0 ? `<span class="flex items-center gap-1 text-emerald-600"><i data-lucide="zap" class="w-3 h-3"></i> ${eventXP} XP</span>` : ''}
                         </div>
 
-                        ${isMyEvent ? `
+                        ${isMyEvent && hasQuests ? `
+                            <div class="mt-4 pt-4 border-t border-slate-100">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-xs text-emerald-600 font-bold flex items-center gap-1">
+                                        <i data-lucide="play" class="w-3 h-3"></i> Продовжити
+                                    </span>
+                                    <span class="text-[10px] font-bold text-slate-400">${questProgress}%</span>
+                                </div>
+                                <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full quest-gradient transition-all" style="width: ${questProgress}%"></div>
+                                </div>
+                            </div>
+                        ` : isMyEvent ? `
                             <div class="mt-4 pt-4 border-t border-slate-100">
                                 <span class="text-xs text-emerald-600 font-bold flex items-center gap-1">
                                     <i data-lucide="play" class="w-3 h-3"></i> Продовжити
@@ -2276,16 +1818,11 @@
         function startSimulation(candidateId) {
             const SIMULATION_COST = 50;
 
-            // Перевіряємо чи достатньо XP
-            if (APP_STATE.xp < SIMULATION_COST) {
+            // Знімаємо XP з балансу (рейтинг не падає)
+            if (!spendXP(SIMULATION_COST)) {
                 showToast(`Недостатньо XP! Потрібно ${SIMULATION_COST} XP для симуляції`, true);
                 return;
             }
-
-            // Знімаємо XP
-            APP_STATE.xp -= SIMULATION_COST;
-            updateXPDisplay();
-            saveState();
             showToast(`-${SIMULATION_COST} XP за симуляцію`);
 
             const isOutbound = APP_STATE.simMode === 'OUTBOUND';
@@ -2401,6 +1938,8 @@
                     errorMsg = "Невірний API ключ. Перевірте налаштування.";
                 } else if (err.message === 'RATE_LIMIT') {
                     errorMsg = "Ліміт запитів вичерпано. Спробуйте через хвилину.";
+                } else if (err.message === 'TIMEOUT') {
+                    errorMsg = "AI відповідає занадто довго. Спробуйте ще раз.";
                 } else if (err.message === 'INVALID_RESPONSE') {
                     errorMsg = "AI не зміг відповісти. Спробуйте ще раз.";
                 }
@@ -2413,64 +1952,78 @@
             renderChatInterface();
         }
 
-        // Універсальна функція для виклику Gemini API
+        // Універсальна функція для виклику Gemini API з timeout
         async function callGeminiAPI(contents) {
+            const TIMEOUT_MS = 30000; // 30 секунд
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
             let response;
             let useProxy = false;
 
-            // Спробувати Netlify Function (якщо на продакшені)
             try {
-                response = await fetch('/.netlify/functions/gemini', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents })
-                });
+                // Спробувати Netlify Function (якщо на продакшені)
+                try {
+                    response = await fetch('/.netlify/functions/gemini', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents }),
+                        signal: controller.signal
+                    });
 
-                // Якщо функція існує і працює (status 200-299)
-                if (response.ok) {
-                    useProxy = true;
+                    // Якщо функція існує і працює (status 200-299)
+                    if (response.ok) {
+                        useProxy = true;
+                    }
+                } catch (e) {
+                    if (e.name === 'AbortError') throw new Error('TIMEOUT');
+                    // Функція недоступна або помилка мережі, використаємо локальний ключ
+                    useProxy = false;
                 }
-            } catch (e) {
-                // Функція недоступна або помилка мережі, використаємо локальний ключ
-                useProxy = false;
-            }
 
-            // Fallback на локальний API ключ, якщо Netlify Function не спрацювала
-            if (!useProxy) {
-                if (!APP_STATE.apiKey) {
-                    throw new Error('NO_API_KEY');
-                }
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${APP_STATE.apiKey}`;
-                response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents })
-                });
-            }
-
-            if (!response.ok) {
-                if (response.status === 401 || response.status === 403) {
-                    throw new Error('API_KEY_INVALID');
-                }
-                if (response.status === 429) {
-                    throw new Error('RATE_LIMIT');
-                }
-                if (response.status === 500) {
-                     // Check if it was our proxy returning a specific error
-                    const errData = await response.json().catch(() => ({}));
-                    if (errData.error === 'API key not configured') {
+                // Fallback на локальний API ключ, якщо Netlify Function не спрацювала
+                if (!useProxy) {
+                    if (!APP_STATE.apiKey) {
                         throw new Error('NO_API_KEY');
                     }
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${APP_STATE.apiKey}`;
+                    response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents }),
+                        signal: controller.signal
+                    });
                 }
-                throw new Error('NETWORK_ERROR');
-            }
 
-            const data = await response.json();
-            if (!data.candidates || !data.candidates[0]?.content?.parts?.[0]?.text) {
-                throw new Error('INVALID_RESPONSE');
-            }
+                if (!response.ok) {
+                    if (response.status === 401 || response.status === 403) {
+                        throw new Error('API_KEY_INVALID');
+                    }
+                    if (response.status === 429) {
+                        throw new Error('RATE_LIMIT');
+                    }
+                    if (response.status === 500) {
+                         // Check if it was our proxy returning a specific error
+                        const errData = await response.json().catch(() => ({}));
+                        if (errData.error === 'API key not configured') {
+                            throw new Error('NO_API_KEY');
+                        }
+                    }
+                    throw new Error('NETWORK_ERROR');
+                }
 
-            return data;
+                const data = await response.json();
+                if (!data.candidates || !data.candidates[0]?.content?.parts?.[0]?.text) {
+                    throw new Error('INVALID_RESPONSE');
+                }
+
+                return data;
+            } catch (e) {
+                if (e.name === 'AbortError') throw new Error('TIMEOUT');
+                throw e;
+            } finally {
+                clearTimeout(timeoutId);
+            }
         }
 
         async function callGeminiChat(history, candidate) {
@@ -2518,6 +2071,8 @@
                     feedback = ["Введіть API ключ в налаштуваннях (шестерінка вгорі)."];
                 } else if (err.message === 'API_KEY_INVALID') {
                     feedback = ["Невірний API ключ. Перевірте налаштування."];
+                } else if (err.message === 'TIMEOUT') {
+                    feedback = ["AI відповідає занадто довго. Спробуйте ще раз."];
                 }
                 renderAnalysisResult({ score: 0, feedback });
             }
@@ -2842,10 +2397,25 @@
             // Завантажуємо івенти користувача
             let userEventsWithDetails = [];
             let myRank = null;
+            const profileQuestStats = {}; // { eventId: { total: N, completed: M } }
             if (SupabaseClient.isReady()) {
                 try {
                     const userEvents = await API.getUserEvents();
                     userEventsWithDetails = userEvents.filter(ue => ue.event); // Тільки з деталями івенту
+
+                    // Завантажуємо статистику квестів для кожного івенту
+                    await Promise.all(userEventsWithDetails.map(async (ue) => {
+                        try {
+                            const quests = await API.getQuests(ue.event_id);
+                            const userProgress = await API.getUserQuestProgress(ue.event_id);
+                            profileQuestStats[ue.event_id] = {
+                                total: quests.length,
+                                completed: userProgress.length
+                            };
+                        } catch (e) {
+                            profileQuestStats[ue.event_id] = { total: 0, completed: 0 };
+                        }
+                    }));
                 } catch (e) {
                     console.log('Не вдалося завантажити івенти:', e);
                 }
@@ -2863,41 +2433,35 @@
                 myRank = myUser?.rank || 35;
             }
 
-            const cat = APP_STATE.cat;
-            const status = getUserStatus(APP_STATE.xp);
+            const catLevel = getCatLevel(APP_STATE.total_xp);
+            const status = getUserStatus(APP_STATE.total_xp);
             const nextStatus = STATUS_LEVELS[STATUS_LEVELS.indexOf(status) + 1];
             const earnedBadges = getEarnedBadges();
             const catImgSrc = getCatImageSrc();
             const catMsg = getCatMessage();
-            const nextLvlReq = cat.level * 100;
+            const nextLvlXP = catLevel * 100; // XP для наступного рівня
+            const currentLvlXP = (catLevel - 1) * 100;
+            const catProgress = nextLvlXP > 0 ? ((APP_STATE.total_xp - currentLvlXP) / (nextLvlXP - currentLvlXP)) * 100 : 100;
 
             // Calculate XP progress to next status
             const xpProgress = nextStatus
-                ? ((APP_STATE.xp - status.minXP) / (nextStatus.minXP - status.minXP)) * 100
+                ? ((APP_STATE.total_xp - status.minXP) / (nextStatus.minXP - status.minXP)) * 100
                 : 100;
 
-            // Completed missions count
-            const completedMissions = APP_STATE.quests.reduce((acc, stage) =>
-                acc + stage.missions.filter(m => m.isCompleted).length, 0);
-            const totalMissions = APP_STATE.quests.reduce((acc, stage) =>
-                acc + stage.missions.length, 0);
-
-            const statBar = (label, val, icon, color) => `
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 ${color} bg-opacity-20 rounded-lg flex items-center justify-center">
-                        <i data-lucide="${icon}" class="w-4 h-4 ${color.replace('bg-', 'text-')}"></i>
-                    </div>
-                    <div class="flex-1">
-                        <div class="flex justify-between text-xs mb-1">
-                            <span class="font-medium text-slate-600">${label}</span>
-                            <span class="font-bold text-slate-800">${val}%</span>
-                        </div>
-                        <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                            <div class="h-full ${color} transition-all duration-500" style="width: ${val}%"></div>
-                        </div>
-                    </div>
-                </div>
-            `;
+            // Completed missions count - сума по всім подіям користувача
+            let completedMissions = 0;
+            let totalMissions = 0;
+            Object.values(profileQuestStats).forEach(stats => {
+                completedMissions += stats.completed;
+                totalMissions += stats.total;
+            });
+            // Fallback на локальні дані якщо немає статистики з БД
+            if (totalMissions === 0) {
+                completedMissions = APP_STATE.quests.reduce((acc, stage) =>
+                    acc + stage.missions.filter(m => m.isCompleted).length, 0);
+                totalMissions = APP_STATE.quests.reduce((acc, stage) =>
+                    acc + stage.missions.length, 0);
+            }
 
             let html = `
                 <div class="animate-fade-in max-w-5xl mx-auto pb-20">
@@ -2933,67 +2497,36 @@
                         <!-- LEFT: Cat Partner -->
                         <div class="w-full lg:w-1/2">
                             <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm h-full">
-                                <div class="flex items-center justify-between mb-4">
-                                    <div>
-                                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                            <i data-lucide="cat" class="w-5 h-5 text-amber-500"></i> Мій Партнер
-                                        </h3>
-                                        <p class="text-xs text-slate-500">Віртуальний асистент, що росте разом з вашим бізнесом</p>
-                                    </div>
-                                    <div class="bg-amber-50 px-3 py-1 rounded-lg font-bold text-amber-700 text-sm">
-                                        💰 ${cat.coins}
-                                    </div>
+                                <div class="mb-4">
+                                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                        <i data-lucide="cat" class="w-5 h-5 text-amber-500"></i> Мій Партнер
+                                    </h3>
+                                    <p class="text-xs text-slate-500">Росте разом з вашим бізнесом</p>
                                 </div>
 
                                 <!-- Cat Visual -->
-                                <div class="bg-gradient-to-b from-slate-50 to-white rounded-2xl p-6 mb-4 text-center relative">
-                                    <div class="inline-block bg-slate-100 px-3 py-1 rounded-lg rounded-bl-none text-xs font-bold text-slate-600 mb-4 animate-bounce">
+                                <div class="bg-gradient-to-b from-slate-50 to-white rounded-2xl p-6 text-center relative">
+                                    <!-- Quote Bubble -->
+                                    <div class="bg-slate-100 px-4 py-3 rounded-2xl rounded-bl-none text-xs text-slate-600 mb-6 mx-auto max-w-[280px] leading-relaxed italic">
                                         ${catMsg}
                                     </div>
+
                                     <div class="cursor-pointer select-none hover:scale-105 transition-transform" onclick="petCat()">
                                         <img src="${catImgSrc}" onerror="this.src='https://cdn-icons-png.flaticon.com/512/616/616430.png'" alt="Cat" class="w-32 h-32 mx-auto object-contain drop-shadow-lg transition-all hover:scale-110">
                                     </div>
                                     <div class="mt-4 text-center">
-                                        <span class="bg-indigo-100 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full">Рівень ${cat.level}</span>
+                                        <span class="bg-indigo-100 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full">Рівень ${catLevel}</span>
                                     </div>
-                                    <!-- XP Bar -->
-                                    <div class="mt-3 max-w-[200px] mx-auto">
+                                    <!-- XP Progress Bar -->
+                                    <div class="mt-3 max-w-[220px] mx-auto">
                                         <div class="flex justify-between text-[10px] text-slate-400 mb-1">
-                                            <span>XP</span>
-                                            <span>${cat.xp}/${nextLvlReq}</span>
+                                            <span>Прогрес</span>
+                                            <span>${APP_STATE.total_xp} / ${nextLvlXP} XP</span>
                                         </div>
-                                        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <div class="h-full bg-indigo-500" style="width: ${(cat.xp/nextLvlReq)*100}%"></div>
+                                        <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                            <div class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width: ${Math.min(catProgress, 100)}%"></div>
                                         </div>
                                     </div>
-                                </div>
-
-                                <!-- Cat Stats -->
-                                <div class="space-y-3 mb-4">
-                                    ${statBar('Здоров\'я', cat.stats.health, 'heart', 'bg-red-500')}
-                                    ${statBar('Енергія', cat.stats.energy, 'battery-charging', 'bg-emerald-500')}
-                                    ${statBar('Настрій', cat.stats.mood, 'smile', 'bg-amber-500')}
-                                    ${statBar('Знання', cat.stats.knowledge, 'book-open', 'bg-blue-500')}
-                                </div>
-
-                                <!-- Cat Actions -->
-                                <div class="grid grid-cols-4 gap-2">
-                                    <button onclick="openGameShop()" class="bg-amber-50 hover:bg-amber-100 p-3 rounded-xl flex flex-col items-center gap-1 transition-colors">
-                                        <span class="text-lg">🛒</span>
-                                        <span class="text-[10px] font-bold text-slate-600">Магазин</span>
-                                    </button>
-                                    <button onclick="openMiniGame()" class="bg-blue-50 hover:bg-blue-100 p-3 rounded-xl flex flex-col items-center gap-1 transition-colors">
-                                        <span class="text-lg">🎮</span>
-                                        <span class="text-[10px] font-bold text-slate-600">Грати</span>
-                                    </button>
-                                    <button onclick="trainCat()" class="bg-purple-50 hover:bg-purple-100 p-3 rounded-xl flex flex-col items-center gap-1 transition-colors">
-                                        <span class="text-lg">📚</span>
-                                        <span class="text-[10px] font-bold text-slate-600">Вчити</span>
-                                    </button>
-                                    <button onclick="workCat()" class="bg-emerald-50 hover:bg-emerald-100 p-3 rounded-xl flex flex-col items-center gap-1 transition-colors">
-                                        <span class="text-lg">💼</span>
-                                        <span class="text-[10px] font-bold text-slate-600">Робота</span>
-                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -3018,7 +2551,7 @@
                                             <div class="mt-2">
                                                 <div class="flex justify-between text-[10px] text-slate-400 mb-1">
                                                     <span>До "${nextStatus.name}"</span>
-                                                    <span>${APP_STATE.xp}/${nextStatus.minXP} XP</span>
+                                                    <span>${APP_STATE.total_xp}/${nextStatus.minXP} XP</span>
                                                 </div>
                                                 <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
                                                     <div class="h-full quest-gradient transition-all" style="width: ${xpProgress}%"></div>
@@ -3031,7 +2564,7 @@
                                 <!-- All Statuses Preview -->
                                 <div class="flex gap-2 flex-wrap">
                                     ${STATUS_LEVELS.map(s => `
-                                        <div class="text-center ${APP_STATE.xp >= s.minXP ? 'opacity-100' : 'opacity-40'}">
+                                        <div class="text-center ${APP_STATE.total_xp >= s.minXP ? 'opacity-100' : 'opacity-40'}">
                                             <div class="w-10 h-10 ${s.color} rounded-xl flex items-center justify-center text-lg mx-auto mb-1 ${s.id === status.id ? 'ring-2 ring-emerald-500 ring-offset-2' : ''}">
                                                 ${s.emoji}
                                             </div>
@@ -3080,6 +2613,9 @@
                                 ${userEventsWithDetails.map(ue => {
                                     const event = ue.event;
                                     const endDate = event.end_date ? new Date(event.end_date).toLocaleDateString('uk-UA') : '';
+                                    const stats = profileQuestStats[event.id] || { total: 0, completed: 0 };
+                                    const hasQuests = stats.total > 0;
+                                    const questProgress = hasQuests ? Math.round((stats.completed / stats.total) * 100) : 0;
                                     return `
                                         <div onclick="APP_STATE.selectedEvent='${event.id}'; switchView('quests')" class="bg-white rounded-2xl p-4 border-2 border-violet-100 hover:border-violet-300 cursor-pointer shadow-sm hover:shadow-lg transition-all group">
                                             <div class="flex items-start gap-4">
@@ -3088,10 +2624,18 @@
                                                 </div>
                                                 <div class="flex-1 min-w-0">
                                                     <h4 class="font-bold text-slate-800 truncate">${event.title}</h4>
-                                                    <div class="flex items-center gap-3 mt-1 text-xs text-slate-500">
+                                                    <div class="flex items-center flex-wrap gap-2 mt-1 text-xs text-slate-500">
                                                         ${endDate ? `<span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3 h-3"></i> до ${endDate}</span>` : ''}
+                                                        ${hasQuests ? `<span class="flex items-center gap-1 text-violet-600 font-bold"><i data-lucide="list-checks" class="w-3 h-3"></i> ${stats.completed}/${stats.total}</span>` : ''}
                                                         <span class="flex items-center gap-1 text-emerald-600 font-bold"><i data-lucide="zap" class="w-3 h-3"></i> ${ue.event_xp || 0} XP</span>
                                                     </div>
+                                                    ${hasQuests ? `
+                                                        <div class="mt-2">
+                                                            <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                                                <div class="h-full bg-violet-500 transition-all" style="width: ${questProgress}%"></div>
+                                                            </div>
+                                                        </div>
+                                                    ` : ''}
                                                 </div>
                                                 <div class="text-violet-400 group-hover:text-violet-600 transition-colors">
                                                     <i data-lucide="chevron-right" class="w-5 h-5"></i>
@@ -3211,7 +2755,16 @@
                     } else if (event === 'SIGNED_OUT') {
                         currentUser = null;
                         userProfile = null;
+                        // Скидаємо XP для неавторизованого користувача
+                        APP_STATE.total_xp = 0;
+                        APP_STATE.xp = 0;
+                        APP_STATE.quests = JSON.parse(JSON.stringify(DATA.stages));
+                        APP_STATE.questsFromDB = false;
+                        saveState();
                         updateAuthButton(null);
+                        updateXPDisplay();
+                        updateHeaderCat();
+                        resetAuthModal();
                     }
                 });
 
@@ -3228,7 +2781,21 @@
         // Sync user data from DB (without UI refresh)
         async function syncUserData() {
             if (userProfile) {
-                APP_STATE.xp = userProfile.total_xp || 0;
+                APP_STATE.total_xp = userProfile.total_xp || 0;
+                // Баланс: якщо є збережений локально і він менший — зберігаємо його (витрати)
+                // Якщо ні — ставимо рівним total_xp
+                const savedLocal = localStorage.getItem(STORAGE_KEY);
+                if (savedLocal) {
+                    const parsed = JSON.parse(savedLocal);
+                    // Якщо total_xp з БД більше ніж збережений — синхронізуємо
+                    if (parsed.total_xp !== undefined && parsed.total_xp === APP_STATE.total_xp) {
+                        APP_STATE.xp = parsed.xp || 0; // Зберігаємо локальний баланс
+                    } else {
+                        APP_STATE.xp = APP_STATE.total_xp; // Новий синк — баланс = total_xp
+                    }
+                } else {
+                    APP_STATE.xp = APP_STATE.total_xp;
+                }
                 APP_STATE.coins = userProfile.coins || 100;
                 APP_STATE.streakDays = userProfile.streak_days || 0;
                 saveState();
@@ -3468,6 +3035,15 @@
                 // Скидаємо вибраний івент
                 APP_STATE.selectedEvent = null;
 
+                // Скидаємо XP та квести до початкових значень для неавторизованого користувача
+                APP_STATE.total_xp = 0;
+                APP_STATE.xp = 0;
+                APP_STATE.quests = JSON.parse(JSON.stringify(DATA.stages));
+                APP_STATE.questsFromDB = false;
+
+                // Зберігаємо скинутий стан
+                saveState();
+
                 // Оновлюємо UI кнопки
                 updateAuthButton(null);
 
@@ -3475,12 +3051,54 @@
                 updateXPDisplay();
                 updateHeaderCat();
 
+                // Очищаємо форму авторизації (видаляємо модальне вікно щоб при наступному відкритті було чисте)
+                resetAuthModal();
+
                 // Перенаправляємо на головну
                 await switchView('dashboard');
 
                 showToast('Ви вийшли з акаунту');
             } catch (error) {
                 showToast(error.message, true);
+            }
+        }
+
+        // Reset auth modal to clean state
+        function resetAuthModal() {
+            const modal = document.getElementById('auth-modal');
+            if (modal) {
+                // Очищаємо поля форм
+                const loginEmail = document.getElementById('login-email');
+                const loginPassword = document.getElementById('login-password');
+                const registerUsername = document.getElementById('register-username');
+                const registerEmail = document.getElementById('register-email');
+                const registerPassword = document.getElementById('register-password');
+
+                if (loginEmail) loginEmail.value = '';
+                if (loginPassword) loginPassword.value = '';
+                if (registerUsername) registerUsername.value = '';
+                if (registerEmail) registerEmail.value = '';
+                if (registerPassword) registerPassword.value = '';
+
+                // Скидаємо кнопку логіну
+                const loginBtn = document.getElementById('login-btn');
+                if (loginBtn) {
+                    loginBtn.disabled = false;
+                    loginBtn.innerHTML = '<i data-lucide="log-in" class="w-5 h-5"></i> Увійти';
+                    lucide.createIcons();
+                }
+
+                // Ховаємо помилки
+                const loginError = document.getElementById('login-error');
+                const registerError = document.getElementById('register-error');
+                if (loginError) loginError.classList.add('hidden');
+                if (registerError) registerError.classList.add('hidden');
+
+                // Показуємо форму логіну за замовчуванням
+                showAuthTab('login');
+
+                // Ховаємо модальне вікно
+                modal.classList.add('hidden');
             }
         }
 
